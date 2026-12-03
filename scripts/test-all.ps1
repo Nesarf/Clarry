@@ -40,6 +40,10 @@ $suites = @(
     'test-multi-loop'
     'test-load'
     'test-runs'
+    # 紧接在 test-runs 后面：那一套验的是账本里「吃掉的字数」这一列在，这一套验的是
+    # 这一列真的会变成非零 —— 它起一个本地假端点，把 http-llm 这条路径真的走一遍网络，
+    # 不需要任何 key。在此之前全部记录走的都是 scripted 那个不联网的桩，这一列恒为零。
+    'test-http-driver'
     'test-audience'
     'test-divination'
     'test-venues'

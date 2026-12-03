@@ -124,6 +124,14 @@ public sealed class RoundLoop
     private long _promptTokens;
     private long _cachedTokens;
 
+    /// <summary>
+    /// Drives asked who came back with nothing usable: an error, a timeout, an answer with no
+    /// parsable orders. Kept apart from Quiet (never had a reason to speak) and Ignored (an
+    /// order that arrived and was then thrown away), because a beat where every driver fell
+    /// over otherwise reads exactly like a beat where everyone had nothing to say.
+    /// </summary>
+    private int _failed;
+
     private const int LogCap = 200;
 
     public RoundLoop(World world, WorldStore store, MemoryStore memories, SemaphoreSlim gate,
@@ -239,6 +247,7 @@ public sealed class RoundLoop
                 var beforeChars = Interlocked.Read(ref _promptChars);
                 var beforeTokens = Interlocked.Read(ref _promptTokens);
                 var beforeCached = Interlocked.Read(ref _cachedTokens);
+                var beforeFailed = Volatile.Read(ref _failed);
                 var beatSettled = 0;
                 var beatIgnored = 0;
                 var beatConverged = 0;
@@ -330,6 +339,7 @@ public sealed class RoundLoop
                     Converged = beatConverged,
                     Ignored = beatIgnored,
                     Lapsed = beatLapsed,
+                    Failed = Volatile.Read(ref _failed) - beforeFailed,
                     ElapsedMs = (long)(DateTimeOffset.UtcNow - beatStarted).TotalMilliseconds
                 });
 
@@ -579,6 +589,7 @@ public sealed class RoundLoop
 
         if (!outcome.Ok)
         {
+            Interlocked.Increment(ref _failed);
             Say($"{scene.Id} 里 {character.Id} 没能开口（用了 {outcome.ElapsedMs} 毫秒，喂进 {outcome.PromptChars} 字）：{outcome.Error}");
             return;
         }

@@ -5,7 +5,11 @@
 
 param(
     [string]$Endpoint = 'https://api.deepseek.com/v1',
-    [string]$Model = 'deepseek-chat',
+    # 模型名在 V4 换代过一次：deepseek-chat 与 deepseek-reasoner 都是 V3 时代的名字，
+    # V4 起分成 flash 与 pro 两条线，base_url 不变、只换 model。本机那条已知在跑的就是
+    # deepseek-v4-flash，所以默认取同一个；要它思考得久一点就换 deepseek-v4-pro。
+    # （deepseek-flash 是 V4.1 Flash 的当前官方写法，与这里的 v4-flash 是同一个模型。）
+    [string]$Model = 'deepseek-v4-flash',
     [int]$Rounds = 4,
     [int]$IntervalMs = 400
 )

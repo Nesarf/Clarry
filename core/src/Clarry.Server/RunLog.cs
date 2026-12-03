@@ -33,6 +33,16 @@ public sealed class BeatRecord
     /// <summary>Requests that lapsed this beat.</summary>
     public int Lapsed { get; init; }
 
+    /// <summary>
+    /// Drives asked this beat that came back with nothing usable: an error, a timeout, or an
+    /// answer with no parsable orders. Kept apart from <see cref="Quiet"/> and
+    /// <see cref="Ignored"/> on purpose. A beat where eight drivers all timed out otherwise
+    /// writes "eight asked, no words, no discarded orders", which is the same row a perfectly
+    /// normal quiet beat writes -- and the one question you ask after a bad evening is
+    /// exactly which of those two it was.
+    /// </summary>
+    public int Failed { get; init; }
+
     public long ElapsedMs { get; init; }
 }
 

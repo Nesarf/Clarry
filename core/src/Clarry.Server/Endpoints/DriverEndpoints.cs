@@ -149,6 +149,7 @@ internal static class DriverEndpoints
                 cachedTokens = rows.Sum(r => r.CachedTokens),
                 ignored = rows.Sum(r => r.Ignored),
                 lapsed = rows.Sum(r => r.Lapsed),
+                failed = rows.Sum(r => r.Failed),
                 elapsedMs = rows.Sum(r => r.ElapsedMs)
             });
         });

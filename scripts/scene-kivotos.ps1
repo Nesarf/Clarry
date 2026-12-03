@@ -17,7 +17,9 @@
 
 param(
     [string]$Endpoint = 'https://api.deepseek.com/v1',
-    [string]$Model = 'deepseek-chat',
+    # V4 起模型分 flash 与 pro 两条线，deepseek-chat 是 V3 的旧名字。两代命名的关系写在
+    # run-real-scene.ps1 的同名参数上面，这两个脚本保持同一个默认值，免得各写各的。
+    [string]$Model = 'deepseek-v4-flash',
     [int]$Rounds = 5,
     [int]$IntervalMs = 400,
     [switch]$NoRun,

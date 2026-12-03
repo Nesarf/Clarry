@@ -71,7 +71,7 @@ Check '两行都记了拍数' (@($lastTwo | Where-Object { $_.beat -gt 0 }).Coun
 Write-Host '=== 3. 每一行能看出这一拍花了什么'
 $first = $lastTwo[0]
 $second = $lastTwo[1]
-foreach ($field in @('asked', 'quiet', 'peakInFlight', 'promptChars', 'settled', 'elapsedMs')) {
+foreach ($field in @('asked', 'quiet', 'peakInFlight', 'promptChars', 'settled', 'failed', 'elapsedMs')) {
     $has = ($first.PSObject.Properties.Name -contains $field)
     Check ("记下了 {0}" -f $field) $has ("{0}" -f $first.$field)
 }
