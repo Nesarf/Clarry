@@ -36,8 +36,10 @@ public static class ClarryHost
         app.UseCors();
 
         // CLARRY_ROOT decides where stage/ and assets/ live, so a window launched from a build
-        // directory still finds the repository. The desktop shell sets it before calling here.
-        var root = Environment.GetEnvironmentVariable("CLARRY_ROOT") ?? @"D:\Clarry";
+        // directory still finds the repository. It is the first guess; when it is not set the root
+        // is found by walking up from the executable, which is what keeps this working on a
+        // machine whose tree is not laid out like the one it was written on.
+        var root = Clarry.Core.ProjectRoot.Find() ?? Directory.GetCurrentDirectory();
         var dataDir = Environment.GetEnvironmentVariable("CLARRY_DATA") ?? Path.Combine(root, "data");
         var stagePage = Path.Combine(root, "stage", "index.html");
         var assetsDir = Path.Combine(root, "assets");

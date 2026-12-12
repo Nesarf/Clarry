@@ -24,7 +24,10 @@ Console.OutputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Ident
 // next Console.WriteLine has nowhere to go, and the process disappears with an empty error log.
 // It looks exactly like "the server died on its own", and it cost more than one afternoon here.
 // Owning the file makes the server independent of how it was launched.
-var root = Environment.GetEnvironmentVariable("CLARRY_ROOT") ?? @"D:\Clarry";
+// Found, not assumed: CLARRY_ROOT when it is set, otherwise walked up from the executable until
+// the tree that holds stage/index.html. The old fallback was one absolute path, which quietly made
+// this server a program that only ran on the machine it was written on.
+var root = Clarry.Core.ProjectRoot.Find() ?? Directory.GetCurrentDirectory();
 var dataDir = Environment.GetEnvironmentVariable("CLARRY_DATA") ?? Path.Combine(root, "data");
 try
 {

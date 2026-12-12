@@ -15,28 +15,11 @@ internal static class Workspace
     internal const string DefaultUrl = "http://127.0.0.1:3090";
 
     /// <summary>
-    /// The repository root, found by the one thing that only exists there: stage/index.html.
-    /// CLARRY_ROOT wins when it is set, then the exe's own directory and its ancestors, then the
-    /// current directory and its ancestors.
+    /// The repository root. The search itself lives in Clarry.Core now, because the server needed
+    /// the same three guesses and had a hardcoded path instead; two copies of a rule like this is
+    /// how one of them silently stops matching the other.
     /// </summary>
-    internal static string? FindRoot()
-    {
-        var declared = Environment.GetEnvironmentVariable("CLARRY_ROOT");
-        if (LooksLikeRoot(declared)) return Path.GetFullPath(declared!);
-
-        foreach (var start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
-        {
-            for (var dir = new DirectoryInfo(start); dir is not null; dir = dir.Parent)
-            {
-                if (LooksLikeRoot(dir.FullName)) return dir.FullName;
-            }
-        }
-
-        return null;
-    }
-
-    private static bool LooksLikeRoot(string? path) =>
-        !string.IsNullOrWhiteSpace(path) && File.Exists(Path.Combine(path, "stage", "index.html"));
+    internal static string? FindRoot() => Clarry.Core.ProjectRoot.Find();
 
     /// <summary>
     /// Which address to open. Accepts the same two spellings the host does, so a shortcut can
