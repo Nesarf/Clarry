@@ -11,7 +11,8 @@ public enum OrderKind
     Reveal,    // cost 2
     Divine,    // cost 1, needs the apparatus
     Answer,    // cost 0, answers somebody's open plea
-    Plea       // cost 0, asks the world for one specific thing it cannot get alone
+    Plea,      // cost 0, asks the world for one specific thing it cannot get alone
+    Game       // cost 1, sits down with somebody to play one interlude
 }
 
 /// <summary>
@@ -31,6 +32,7 @@ public static class OrderKindText
         OrderKind.Divine => "占卜",
         OrderKind.Answer => "应承",
         OrderKind.Plea => "求助",
+        OrderKind.Game => "对局",
         _ => kind.ToString()
     };
 }
@@ -79,6 +81,23 @@ public sealed class Order
     public string? Advice { get; init; }
 
     /// <summary>
+    /// Which interlude this order starts. A game has to be named: the four of them ask for
+    /// different numbers of people and leave different marks, so "let us play something" is not
+    /// an order the world can carry out on its own. An invented game goes through Activity.
+    /// </summary>
+    public string? GameId { get; init; }
+
+    /// <summary>
+    /// Who else is brought in. Empty means a game for one, which only the strategy game allows;
+    /// everybody named has to be on the same stage or the order is thrown away.
+    ///
+    /// Named "with" and not after the people in the game, because that other word is exactly the
+    /// one the identity rule keeps out of the prompt: a character here is a person, and the
+    /// theatre is not allowed to tell them somebody is watching.
+    /// </summary>
+    public IReadOnlyList<string>? With { get; init; }
+
+    /// <summary>
     /// Which open request this order is answering. Answering is a promise, not a transfer: the
     /// thing asked for still has to be handed over separately, and both are needed to move.
     /// </summary>
@@ -107,6 +126,7 @@ public sealed class Order
         OrderKind.Divine => 1,
         OrderKind.Answer => 0,
         OrderKind.Plea => 0,
+        OrderKind.Game => 1,
         _ => 0
     };
 

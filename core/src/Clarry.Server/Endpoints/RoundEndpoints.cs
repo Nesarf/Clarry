@@ -78,6 +78,11 @@ internal static class RoundEndpoints
                     Impression = string.IsNullOrWhiteSpace(r.Impression) ? null : r.Impression.Trim(),
                     Needs = string.IsNullOrWhiteSpace(r.Needs) ? null : r.Needs.Trim(),
                     Blocked = blockedKind,
+                    // Same reason as the two above: a game arrives with no name attached unless
+                    // these are carried across, and an unnamed game is silently thrown away by
+                    // the resolver -- which reads exactly like the order having been refused.
+                    GameId = string.IsNullOrWhiteSpace(r.Game) ? null : r.Game.Trim(),
+                    With = r.With is { Length: > 0 } ? r.With : null,
                     Sequence = round.Orders.Count
                 });
 
@@ -132,4 +137,4 @@ internal static class RoundEndpoints
 
 // --- requests ------------------------------------------------------------------------
 record OrderRequest(string ActorId, OrderKind Kind, string? TargetId, string? Text, string? PleaId, string? Impression,
-                    string? Needs = null, string? Blocked = null);
+                    string? Needs = null, string? Blocked = null, string? Game = null, string[]? With = null);

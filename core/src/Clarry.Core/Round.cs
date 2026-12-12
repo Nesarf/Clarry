@@ -338,6 +338,52 @@ public static class RoundResolver
             }
         }
 
+        // 5.92 interludes -- somebody proposes a game the world actually knows how to run.
+        //
+        // This is the only order whose settling happens inside another set of rules: the game
+        // decides, and what comes back is a handful of attribute deltas. The id has to be named,
+        // because the four differ in how many people they need and what they leave behind; an
+        // invented game goes through the activity path instead, where the world only records the
+        // verdict and never interprets the rules.
+        //
+        // A line is written for every player rather than only for whoever proposed it: a game the
+        // others never learn they played is not something that happened to them.
+        foreach (var order in accepted.Where(o => o.Kind == OrderKind.Game))
+        {
+            var actor = world.Find(order.ActorId)!;
+            var game = MiniGames.Create(order.GameId);
+            if (game is null)
+            {
+                result.Notes.Add($"{order.ActorId} 想玩「{order.GameId}」，但这个世界不认识这种玩法");
+                continue;
+            }
+
+            var ids = new List<string> { actor.Id };
+            var others = order.With ?? (IReadOnlyList<string>)Array.Empty<string>();
+            foreach (var id in others)
+                if (!string.IsNullOrWhiteSpace(id) && !ids.Contains(id)) ids.Add(id);
+
+            var players = ids.Select(world.Find).Where(c => c is not null).Select(c => c!).ToList();
+            if (players.Count != ids.Count)
+            {
+                result.Notes.Add($"{order.ActorId} 想找的人不在屋里，这一局没开成");
+                continue;
+            }
+
+            if (!game.CanStart(world, players))
+            {
+                result.Notes.Add($"{order.ActorId} 想开一局 {game.Id}，但凑不齐人（{players.Count} 个）");
+                continue;
+            }
+
+            var play = game.Play(world, players);
+            MiniGames.Apply(world, play, $"和人玩了一局 {play.GameId}");
+
+            var winner = string.IsNullOrWhiteSpace(play.WinnerId) ? "，没有赢家" : $"，{play.WinnerId} 赢了";
+            result.Notes.Add($"{order.ActorId} 开了一局 {play.GameId}（{players.Count} 人{winner}）");
+            result.Revealed.Add($"{string.Join("、", players.Select(p => p.Id))} 玩了一局 {play.GameId}");
+        }
+
         // 5.95 divination -- a reach that aims neither at a person nor at the room but at what
         // has not happened yet. It is also the only order whose value can be sold, so its price
         // is settled here rather than waiting for a venue system that does not exist yet.

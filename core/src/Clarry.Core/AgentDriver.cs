@@ -215,8 +215,16 @@ public static class DriverPrompt
                        says what would close it, in your own words. It stays open three rounds:
                        another person may answer it, a shrine may, or nobody may and you go
                        another way. All three are real endings, and the third is the common one.
+          game     1   sit down and play one of the four games this house already knows. Put its
+                       id in "game", and the ids of anyone joining you in "with"; they have to be
+                       in the room with you. It settles itself and leaves its mark on everyone who
+                       took part. Leave "with" out only for the strategy game, which one can play
+                       alone. The four are card-duel (two hands of cards), vigil (a group holds one
+                       night together), civ-like (a small strategy game) and board (a ring board
+                       with land, rent and bankruptcy). To invent a game nobody has rules for,
+                       use an activity on an act instead -- that one the house only records.
 
-        Those eight are not the limit of what you can do. When you want to run something they
+        Those ten are not the limit of what you can do. When you want to run something they
         cannot express -- a drinking contest, a wager, a race, a trick, a shared ritual --
         attach an "activity" to an act and invent the rules yourself:
 

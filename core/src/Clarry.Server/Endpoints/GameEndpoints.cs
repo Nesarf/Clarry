@@ -36,15 +36,7 @@ internal static class GameEndpoints
                     return Results.Conflict(new { error = "这个小游戏需要 2 到 4 位在台上的角色" });
 
                 var result = game.Play(ctx.World, players);
-                foreach (var (id, delta) in result.Effects)
-                {
-                    var c = ctx.World.Find(id);
-                    if (c is null) continue;
-                    c.Attributes.Renown = Attributes.Clamp(c.Attributes.Renown + delta.Renown);
-                    c.Attributes.Strain = Attributes.Clamp(c.Attributes.Strain + delta.Strain);
-                    c.Attributes.Reserve = Attributes.Clamp(c.Attributes.Reserve + delta.Reserve);
-                    ctx.World.Record(id, "game", "围着一张小棋盘下了一局，胜者是 " + result.WinnerId, null);
-                }
+                MiniGames.Apply(ctx.World, result, "围着一张小棋盘下了一局，胜者是 " + result.WinnerId);
                 ctx.Persist();
 
                 return Results.Ok(new
@@ -90,16 +82,7 @@ internal static class GameEndpoints
                     return Results.Conflict(new { error = "黑白对局需要正好两个人" });
 
                 var result = game.Play(ctx.World, players);
-                foreach (var (id, delta) in result.Effects)
-                {
-                    var c = ctx.World.Find(id);
-                    if (c is null) continue;
-                    c.Attributes.Insight = Attributes.Clamp(c.Attributes.Insight + delta.Insight);
-                    c.Attributes.Renown = Attributes.Clamp(c.Attributes.Renown + delta.Renown);
-                    c.Attributes.Strain = Attributes.Clamp(c.Attributes.Strain + delta.Strain);
-                    c.Attributes.Reserve = Attributes.Clamp(c.Attributes.Reserve + delta.Reserve);
-                    ctx.World.Record(id, "game", $"打了一局黑白对局，{result.WinnerId} 胜", null);
-                }
+                MiniGames.Apply(ctx.World, result, $"打了一局黑白对局，{result.WinnerId} 胜");
                 ctx.Persist();
 
                 return Results.Ok(new
@@ -134,17 +117,8 @@ internal static class GameEndpoints
                     return Results.Conflict(new { error = "守夜需要 2 到 4 个人在台上" });
 
                 var result = game.Play(ctx.World, players);
-                foreach (var (id, delta) in result.Effects)
-                {
-                    var c = ctx.World.Find(id);
-                    if (c is null) continue;
-                    c.Attributes.Poise = Attributes.Clamp(c.Attributes.Poise + delta.Poise);
-                    c.Attributes.Renown = Attributes.Clamp(c.Attributes.Renown + delta.Renown);
-                    c.Attributes.Strain = Attributes.Clamp(c.Attributes.Strain + delta.Strain);
-                    c.Attributes.Reserve = Attributes.Clamp(c.Attributes.Reserve + delta.Reserve);
-                    ctx.World.Record(id, "game",
-                        result.TeamSucceeded == true ? "一起守到了天亮" : "守夜没撑住", null);
-                }
+                MiniGames.Apply(ctx.World, result,
+                    result.TeamSucceeded == true ? "一起守到了天亮" : "守夜没撑住");
                 ctx.Persist();
 
                 return Results.Ok(new
@@ -177,15 +151,7 @@ internal static class GameEndpoints
                     return Results.Conflict(new { error = "大富翁需要 2 到 4 个人在台上" });
 
                 var result = game.Play(ctx.World, players);
-                foreach (var (id, delta) in result.Effects)
-                {
-                    var c = ctx.World.Find(id);
-                    if (c is null) continue;
-                    c.Attributes.Renown = Attributes.Clamp(c.Attributes.Renown + delta.Renown);
-                    c.Attributes.Strain = Attributes.Clamp(c.Attributes.Strain + delta.Strain);
-                    c.Attributes.Reserve = Attributes.Clamp(c.Attributes.Reserve + delta.Reserve);
-                    ctx.World.Record(id, "game", $"打了一局大富翁，{result.WinnerId} 胜", null);
-                }
+                MiniGames.Apply(ctx.World, result, $"打了一局大富翁，{result.WinnerId} 胜");
                 ctx.Persist();
 
                 return Results.Ok(new

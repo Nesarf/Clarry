@@ -59,12 +59,12 @@ public sealed class CivLikeGame : IMiniGame
     public int GridSize { get; init; } = 8;
 
     public bool CanStart(World world, IReadOnlyList<Character> players)
-        => players.Count >= 2 && players.Count <= MaxPlayers;
+        => players.Count >= 1 && players.Count <= MaxPlayers;
 
     public MiniGameResult Play(World world, IReadOnlyList<Character> players)
     {
         if (!CanStart(world, players))
-            throw new InvalidOperationException($"civ-like needs 2..{MaxPlayers} players");
+            throw new InvalidOperationException($"civ-like needs 1..{MaxPlayers} players");
 
         var result = new MiniGameResult { GameId = Id, UsedDice = false };
         var score = players.ToDictionary(p => p.Id, _ => 0, StringComparer.Ordinal);
