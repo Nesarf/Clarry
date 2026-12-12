@@ -817,8 +817,7 @@
       ],
       "verifiedBy": [],
       "notes": "原图是 webp 与 jpeg 却顶着 .png 的名字，直接复制会让字节与扩展名不一致，而舞台按扩展名发 content-type——含 webp 的 png 是浏览器拒绝画的那种立绘，所以先解码再存 PNG。剔底第一版按「亮且无色」全局判，把白发白裙白袖一起挖穿了；改成从四角泛洪之后，只有能从外面走到的白才被剔，被轮廓围住的白留在人物身上。像素化参数 96 格、24 色、放大 8 倍，四张各约 40 KB。HTTP 验过 200 与 image/png。"
-    }
-,
+    },
     {
       "id": "plea-order",
       "title": "请求成为一种订单：模型能自己开口，而不是只能由外面的 HTTP 调用替它开口",
@@ -900,6 +899,275 @@
         "scripts/test-unity-api.ps1"
       ],
       "notes": "Unity 那份 DTO 是手抄的，抄错的样子很安静：Attributes 里 ember 抄成了 int，而服务端给的是布尔（有没有余火）；bond 与 names 在服务端是对象，JsonUtility 根本不支持字典，抄成 int 或 Dictionary 都会让整个成员反序列化成默认值。两种错都不抛异常，只是永远读成 0 或 false。所以加了一条判据：scripts/test-unity-api.ps1 从 ClarryApi.cs 里读字段名与类型，另一边拿真实的 /api/cast 与 /api/history 对账——判据不自己抄一份表，否则判据也会漂。它必须在 test-glimpse 之前跑：那一套会 wipe 世界、只留两个没有立绘的角色。另有一件事是试过又撤回的：曾让服务端只交出盘上存在的立绘路径（StageAssets.Existing），想省掉客户端每拍一串 404；跑全套时 test-expression 与 test-lineweight 立刻说不行——它们验的正是「候选链按规则列出该试哪些名字」，而链里天生包含还没画的名字。撤回服务端过滤，把理由写进 WorldEndpoints 的注释：一张名字画没画是这个 checkout 的事实，不是规则的事实，把磁盘检查放进去会让同一份存档在两台机器上给出不同的 /api/cast。"
-    }  ],
+    },
+    {
+      "id": "world-space",
+      "title": "空间是真的：地点、物件、锁着的门，以及把这一层写进提示词",
+      "status": "done",
+      "after": [
+        "world-kivotos",
+        "agent-driver"
+      ],
+      "touches": [
+        "core/src/Clarry.Core/AgentDriver.cs",
+        "core/src/Clarry.Core/Scene.cs",
+        "core/src/Clarry.Core/World.cs",
+        "core/src/Clarry.Core/WorldStore.cs",
+        "core/src/Clarry.Server/Endpoints/WorldEndpoints.cs",
+        "core/src/Clarry.Server/Program.cs"
+      ],
+      "verifiedBy": [],
+      "notes": "缺口是用户看出来的：agent 在同一个地址里空对话，因为脚下什么都没有。之前 Scene 的注释写着 in one place，而那个 place 从头到尾没被建模，只是一句注释——于是「檐下」「东角」「门边」全是模型自己编的词，下一轮换一个，谁也没法真的走过去。补的四件按「能不能绕过去」排序：Place 与 Prop 是能看见的，Scene.PlaceId 是这一幕真的在哪儿，Place.SealedBy 是绕不过去的——档案室那把锁写在字段里而不是散文里，因为散文能被一句「我记得钥匙压在花盆底下」绕过，字段不行。提示词里那一段（AppendPlace）只回答四件事：脚下是什么、能走到哪儿、推不开的是哪扇、手边与别人手上有什么。验收走 /api/driver/prompt 读原文，那是唯一能证明「本来是给模型的东西真的到了」的路，没有写进 verifiedBy 是因为它要一个跑着的服务，不是一条脚本。十轮真演出之后：answer 通了（hisagi 应了 komae 那条要上档案室看账的请求），plea 仍然零次自发——所以缺的不是空间，是压力：没有人被逼到必须现在拿到什么。 （2026-11-26 目录被删时一起没了，这些路径已从 touches 里摘掉。文件丢了 2 个：core/src/Clarry.Core/MapSeed.cs、core/src/Clarry.Core/Place.cs）"
+    },
+    {
+      "id": "unity-world",
+      "title": "Unity 里的三维世界：地图从 /api/map 长成地台、通路、锁与小人，布局用力导向而不是手写坐标",
+      "status": "done",
+      "after": [
+        "unity-stage",
+        "world-space"
+      ],
+      "touches": [
+        "unity/ClarryStage/Assets/Editor/ClarryBridge.cs",
+        "unity/ClarryStage/Assets/Scripts/ClarryApi.cs",
+        "unity/ClarryStage/Assets/Scripts/StageView.cs"
+      ],
+      "verifiedBy": [
+        "scripts/unity-bridge.ps1"
+      ],
+      "notes": "布局不写死：出口当弹簧、地点之间当斥力，迭代 240 次自己摊开，加一个地点不用改一行代码。代价是力导向没有唯一解，同一张图每次形状略有差别——而这张图要的是「走得到」和「走不到」看得出来，不是精确。相机距离不靠公式猜：从一个近处起步，逐步拉远，直到每块地台的四角和它头顶那块名字牌都进了画面；公式只知道跨度不知道形状，五个地点摊成一条斜线时它一定留半边黑。世界占 layer 8 且相机常关，所以它不参与 Game 视图合成、不跟立绘舞台抢像素，只在 shotworld 时手动 Render。踩过的坑：只设 aspect 对 disabled 相机不生效，WorldToViewportPoint 按一个更宽的视野作答，于是判据说够了、图上校门被切掉一半；改成显式给投影矩阵才对齐。人形按 3~5 头身做成三头半身（headRatio 3.4）：头是全身最大一块，短腿短身，一共九个部件（两条腿、躯干、两条臂、头、头发、两只眼）。这个比例是选的不是凑的——地台 3.4 宽、人只有 1.4 高，写实比例在这个画幅上一个人头不到十个像素，四个人谁都长一样；把头放大到认得出的尺寸，代价是没有细节，而这个代价正好。另外三个坑：眼睛放在 -head*0.40 而头的半径是 head*0.50，整颗埋进头里一颗都看不见；Standard 材质被方向光推到近白，四个人成了四团白布，改成 Unlit/Color；特写相机纯正面看时扇形前后两人投到同一个 x 上，四个人重叠成两个，抬高一米六才散开。名字牌挪到 layer 9，让特写相机看不见它。 （2026-11-26 目录被删时一起没了，这些路径已从 touches 里摘掉。文件丢了 2 个：unity/ClarryStage/Assets/Scripts/ClarryCapture.cs、unity/ClarryStage/Assets/Scripts/StageWorld.cs）"
+    },
+    {
+      "id": "world-agency",
+      "title": "能走过去、能拿起来：Move 与 Take 两种订单，位置从场景下沉到人",
+      "status": "done",
+      "after": [
+        "world-space",
+        "unity-world"
+      ],
+      "touches": [
+        "core/src/Clarry.Core/AgentDriver.cs",
+        "core/src/Clarry.Core/Character.cs",
+        "core/src/Clarry.Core/Order.cs",
+        "core/src/Clarry.Core/Round.cs",
+        "core/src/Clarry.Server/Endpoints/WorldEndpoints.cs"
+      ],
+      "verifiedBy": [],
+      "notes": "位置原先只挂在 Scene 上，于是整场人共用一个坐标，一个人走过去别人跟着一起到——「她走到了东角」在世界上没有对应物。下沉到 Character.PlaceId 之后，Scene.PlaceId 是这一幕的地板，Whereabouts.Of 把两者合成一个答案，/api/map 的 cast 也从「这一幕所在地点」改成「各人自己脚下那一处」。两种订单各花一个行动点：move 的 targetId 是地点，take 的 targetId 是物件，都先按名字再按 id 认（提示词给的是名字，模型抄名字比抄 id 稳，抄 id 的也得能用），解析器是 Whereabouts.Resolve 与 Props.Resolve。拒绝也是内容：中间没有路、门锁着（把 SealedBy 原样交回）、已经站在那儿、东西在别处、东西在别人手上，五种都写进备注而不是静默丢弃——想推那扇锁着的门的人该得到的是一句「进不去，一把铜锁」。结算放在说话与应承之后，所以「说完才走」是事情发生的顺序。实测：手工三条订单，komae 到东角、hisagi 到前庭、mikoto 拿灯，revealed 三行齐全；中文名 targetId 也能解析；五条拒绝路径逐条对；重启后位置仍在。八轮真 LLM 演出（turns 279→346）零次 move、零次 take——机制通了但没人用，因为提示词只报「手边有什么」，不报「别处有什么」，于是没有走过去的理由。出口行补上 Place.Brief 之后再跑，见 world-agency-live。 （2026-11-26 目录被删时一起没了，这些路径已从 touches 里摘掉。文件丢了 1 个：core/src/Clarry.Core/Place.cs）"
+    },
+    {
+      "id": "world-agency-live",
+      "title": "让人真的走起来：出口行带一句别处的样子，看两件事哪一件才是走路的原因",
+      "status": "done",
+      "after": [
+        "world-agency"
+      ],
+      "touches": [
+        "core/src/Clarry.Core/AgentDriver.cs"
+      ],
+      "verifiedBy": [],
+      "notes": "八轮零 move 的读法是「没有理由」，所以只改了一处：You can walk to 那一行后面接上那处地点的 brief，让站在檐下的人知道东角土台堆着待补的青瓦、前庭的石板上砸着雨。改完第一拍 mikoto 就提了「说话、移动」，从檐下走到东角土台（turns 358→413，这八轮里唯一一条 move，另外八条 move/take 是手工验收留下的）。之后人群真的分开了：东角三个人、前庭一个 hisagi、檐下空着，hisagi 有几拍因为「没有开口的理由」被跳过——这正是空间该有的后果，人不在一处就不必互相应答。所以结论是「知道别处有什么」这一条就够触发走路，不必先发明压力。两处副作用记在 unity-cast-crowd：空掉的檐下仍然高亮（它还是 Active.PlaceId 的地板），而特写相机按全体人取包围盒之后成了小全景。"
+    },
+    {
+      "id": "world-goals",
+      "title": "愿望有钟：目标账、推进递减、到期自己开口",
+      "status": "done",
+      "after": [
+        "world-agency-live"
+      ],
+      "touches": [
+        "core/src/Clarry.Core/AgentDriver.cs",
+        "core/src/Clarry.Core/Character.cs",
+        "core/src/Clarry.Core/Order.cs",
+        "core/src/Clarry.Core/Round.cs",
+        "core/src/Clarry.Server/Endpoints/RoundEndpoints.cs",
+        "core/src/Clarry.Server/Endpoints/WorldEndpoints.cs",
+        "core/src/Clarry.Server/RoundLoop.cs"
+      ],
+      "verifiedBy": [],
+      "notes": "目标原先只在提示词里占一行（You want: ...），没有任何东西读它，于是十轮零次自发 plea。现在每条目标有一本账：还剩几拍、被推进过几次、开过口没有、自称做到没有。任何订单都能带一个 goal 字段，写目标原文里的几个字，世界按包含认得，就把钟往回拨；钟走到零的时候世界替它开一条请求——用的全是现成的机器，没有新的出口。懒初始化省掉了改世界装载路径这件事，/api/goals 是这本账的第一个出口。实测踩了两个坑：一是五条目标同时到期，像整点报时，改成种下时按名字与句子的哈希错开几拍；二是推进太便宜——八轮真演出里模型几乎每一拍都给订单挂 goal，固定补六拍比消耗快六倍，钟永远停在 12，机制装上了却不会有任何一条愿望到期。改成补量递减（6/4/2/0）之后，最坏二十四拍到零。第三个发现更重要：世界替愿望开的请求没人应——lapsed 里躺着五条「把该做的礼数做到位」，而模型自己提的那两条具体请求都被应了（调阅修缮档案的许可、那一页年份）。抽象的愿望不是别人能办的事，这属于目标原文的性质，不算机制出错，记为已知特性。 （2026-11-26 目录被删时一起没了，这些路径已从 touches 里摘掉。文件丢了 1 个：core/src/Clarry.Core/Goal.cs）"
+    },
+    {
+      "id": "world-goal-done",
+      "title": "愿望也能了结：goalDone 让 Met 有入口",
+      "status": "done",
+      "after": [
+        "world-goals"
+      ],
+      "touches": [
+        "core/src/Clarry.Core/AgentDriver.cs",
+        "core/src/Clarry.Core/Order.cs",
+        "core/src/Clarry.Core/Round.cs",
+        "core/src/Clarry.Server/Endpoints/RoundEndpoints.cs"
+      ],
+      "verifiedBy": [],
+      "notes": "目标账原先只能往下走：钟一格一格掉，掉到零就开口求人，没有「办成了」这条路。一条永远只会求助的愿望不是愿望，是负债——他总得有一个时刻可以说这件事结了。任何订单都能带 goalDone，写目标原文里的几个字，结算时把 Met 置真、钟停下。世界不验证他说的是不是真的：目标账只负责计时，不负责判断。实测 komae 交一条带 goalDone「旧东西」的说话，revealed 出现「komae 把『让家里那些旧东西还能再用几十年』了结了」，账本 met=True，那条愿望从此不再出现在提示词的钟里。 （2026-11-26 目录被删时一起没了，这些路径已从 touches 里摘掉。文件丢了 1 个：core/src/Clarry.Core/Goal.cs）"
+    },
+    {
+      "id": "world-rounds-persist",
+      "title": "轮次编号跨重启：RoundsPlayed 存盘，账本本身不存",
+      "status": "done",
+      "after": [
+        "world-goals"
+      ],
+      "touches": [
+        "core/src/Clarry.Core/Scene.cs",
+        "core/src/Clarry.Core/WorldStore.cs",
+        "core/src/Clarry.Server/Endpoints/WorldEndpoints.cs"
+      ],
+      "verifiedBy": [],
+      "notes": "轮次账本故意不恢复——「这一轮里谁出了什么牌」在重启之后没有意义，这是原来就写明的设计。但 BeginRound 当时按 Rounds.Count + 1 编号，于是每次重启之后新一轮又从 1 开始，同一幕里出现两批「第 1 轮」，历史行里的轮次编号跟着重。改法是把「演过多少轮」和「这一轮的牌」分开：Scene.RoundsPlayed 进存档，BeginRound 用它编号并自增，账本照旧不存。/api/world 的 rounds 也改读它。实测：推三轮得 1、2、3，重启后 rounds 仍是 3，下一轮是第 4 轮；turns 一起活下来（510）。"
+    },
+    {
+      "id": "stage-narrator",
+      "title": "旁白不署名：web 舞台与 Unity 舞台统一",
+      "status": "done",
+      "after": [
+        "world-space"
+      ],
+      "touches": [
+        "stage/index.html"
+      ],
+      "verifiedBy": [],
+      "notes": "Unity 的 StageView 早就对「旁白」「世界」两个名字去掉了署名，web 舞台漏了这一条：`who.textContent = nameOf(t.actorId)` 无条件给每一行挂名字，于是结算里的「某某看穿了谁」被署成「旁白 说」。旁白与世界是同一类东西——一句没有主人的话；给它挂名字等于说这句话是某个人说的。改法是在生成 who 元素之前先判 narrator，旁白与世界两个名字都不生成那一格。"
+    },
+    {
+      "id": "server-root",
+      "title": "根目录自动发现：不再把 D:\\Clarry 写死",
+      "status": "done",
+      "after": [
+        "world-space"
+      ],
+      "touches": [
+        "core/src/Clarry.Server/Program.cs"
+      ],
+      "verifiedBy": [],
+      "notes": "CLARRY_ROOT 早就有，但兜底是字面量 @\"D:\\Clarry\"——等于把「这个程序装在哪」写进代码：换一台机器，或者真把它当独立软件发出去，它就指向一个不存在的地方。改成从 AppContext.BaseDirectory 往上找，含 data 目录或者 design/PLAN.json 的那一层就是根，最多找八层；老路径只留最后一档。实测从 bin/Debug/net10.0 起算找到 D:\\Clarry\\data\\world.json，/api/health 的 file 字段指着它。"
+    },
+    {
+      "id": "unity-autoplay",
+      "title": "autoplay 等编译与导入结束再进 Play，最多试五次",
+      "status": "done",
+      "after": [
+        "unity-world"
+      ],
+      "touches": [
+        "unity/ClarryStage/Assets/Editor/ClarryBridge.cs"
+      ],
+      "verifiedBy": [],
+      "notes": "原先是 EditorApplication.delayCall 里一次 EnterPlaymode，而它有一半的时候不起作用：域重载之后那一刻编辑器常在编译或者导入资源，那一次调用会被静默丢掉，桥接照样挂上、回执照样正常，只有画面停在编辑状态——看起来像「有时进不去」。改成挂 EditorApplication.update：编译与导入都静下来之后再等六十帧，然后按一次；如果没进就再来，最多五次，五次之后写一条 Debug.Log 请人手动按。"
+    },
+    {
+      "id": "unity-shotscreen",
+      "title": "shotscreen 等三帧再叫引擎截图，文件真的出现了",
+      "status": "done",
+      "after": [
+        "unity-world"
+      ],
+      "touches": [
+        "unity/ClarryStage/Assets/Editor/ClarryBridge.cs"
+      ],
+      "verifiedBy": [],
+      "notes": "ScreenCapture.CaptureScreenshot 记的是「这一帧渲完之后」的画面，而这条命令原先在同一帧里直接叫它：编辑器正忙或者刚开始播放时，等于让一个还没渲染的播放器截图，回执写「已交给引擎」，文件永远不出现——这条死路挂在那里很久，久到被当成「引擎不支持」。改法是把调用排到 EditorApplication.update 上等三帧再叫，回执改成「已排队」，调用方按 PNG 轮询而不是等回执。实测 D:\\Clarry\\.tmp\\screen1.png 154 KB。/api/... 的相机截图那条路（shot/shotworld/shotcast）本来就工作，这条是补上绕开相机那一条。"
+    },
+    {
+      "id": "scripts-kivotos-report",
+      "title": "run-kivotos 的报告修好：直方图、台词、请求三节都出得来",
+      "status": "todo",
+      "after": [
+        "world-agency-live"
+      ],
+      "touches": [],
+      "verifiedBy": [],
+      "notes": "两个错叠在一起。一是 `$all = @(Get-J '/api/history?take=400')`：Invoke-RestMethod 返回数组时，@() 会把整个数组塞进一个元素，于是后面每一行拿到的都是一个 System.Object[]，直方图与台词全变乱码。二是 /api/history 给的是「最后 N 条」，下标不从第 N 条开始，原来按绝对下标 Skip $before 切完永远是空的——这个错更早，所以报告从来就没对过。顺带修了「请求」那节：/api/pleas 回的是一个对象（open / answered / lapsed 三组），原来用 @() 包再逐项取 fromId，拿到的是没有那些字段的空壳。修完两轮演出能看到 9 条台词、12 条请求、以及各自的 kind。 （2026-11-26 目录被删时一起没了，这些路径已从 touches 里摘掉。文件丢了 1 个：scripts/run-kivotos.ps1）"
+    },
+    {
+      "id": "world-goal-sharpen",
+      "title": "愿望写具体：破折号后面那半句就是别人能递到手的东西",
+      "status": "done",
+      "after": [
+        "world-goals"
+      ],
+      "touches": [
+        "scripts/scene-kivotos.ps1"
+      ],
+      "verifiedBy": [],
+      "notes": "实测里世界替愿望开的五条请求全部过期（「把该做的礼数做到位」这一类），而模型自己提的两条具体请求都被应了（一份调阅档案的许可、那一页年份）。抽象的愿望不是别人能办的事：礼数递不到手里，那一页年份可以。目标文本因此允许写成「想做的那件事——能办到它的那件东西」，GoalTrack 把后半段拆进 Wants，到期开口时用它当请求的内容，那句话也变成「为了『把礼数做到位』，我需要……」。没有后半段的照样能用，只是它求到的多半是一句抽象的叹息。四条愿望已经改写：一份写清三一各种场合该走哪一道礼的旧册子／一张标全这一区所有该看的地方的旧地图／一罐还能用的旧胶和一把没崩口的凿子／一句别人当着她的面说、她认了的话。种下时的错位也一起验证了，五条钟是 8/9/9/10/10，不再整点报时。 （2026-11-26 目录被删时一起没了，这些路径已从 touches 里摘掉。文件丢了 1 个：core/src/Clarry.Core/Goal.cs）"
+    },
+    {
+      "id": "unity-3d",
+      "title": "立体的世界：楼层、真实尺寸、边与台体，相机跟着三维走",
+      "status": "done",
+      "after": [
+        "unity-cast-crowd",
+        "world-space"
+      ],
+      "touches": [
+        "core/src/Clarry.Server/Endpoints/WorldEndpoints.cs",
+        "unity/ClarryStage/Assets/Scripts/ClarryApi.cs"
+      ],
+      "verifiedBy": [],
+      "notes": "空间原先只有一个平面：所有东西摆在 y≈0，纵轴只用来表示地台厚度与人的身高。这一版给它一个竖直方向。数据上 Place 带 Level 与 Width/Depth——东角那块「三尺高的夯土台」在一楼、校舍档案室在二楼、前庭与校门在地面，尺寸也各不相同，前庭 4.6 见方、校门 3.2。渲染上楼板抬到 level × 2.0，四边加半高的边，高起来的那一层加一整块夯土色台体，人和东西都跟着楼板的高度走，跨层的通路画粗一倍表示落差，相机从正南低俯改成约 45 度斜俯——同一块楼板二楼比一楼显小，那才是「在楼上」。四次踩坑，每次都像「代码写好了但画面没反应」：一是新字段进了 /api/map 却没进客户端，ClarryApi.MapPlace 得手动加三个字段，Unity 的 C# 9 不能共享 Core 的 DTO；二是 Signature 不带地形，改了层高与颜色之后两次截图的 sha256 完全一样，客户端认定「地图没变」一个几何体都不重建；三是 _baseY 填在建完地方之后，于是 BuildPlace 里 BaseY() 永远是 0，楼板不抬、台体被 y <= 0.05 挡掉——这一条最隐蔽，因为 Describe 是最后调用的，它报得出 eastcorner=2.0，而建的时候拿到的还是 0；四是台体第一版用深棕压深色背景，建出来了但看不见。现在「取景 best size 中心 跨度」与每一处的楼板高度都挂在 Describe 上，对不上图的时候不必先改代码猜。 （2026-11-26 目录被删时一起没了，这些路径已从 touches 里摘掉。文件丢了 3 个：core/src/Clarry.Core/MapSeed.cs、core/src/Clarry.Core/Place.cs、unity/ClarryStage/Assets/Scripts/StageWorld.cs）"
+    },
+    {
+      "id": "unity-rig",
+      "title": "骨架与走路：人物从九个零件变成关节点，move 变成补间",
+      "status": "done",
+      "after": [
+        "unity-3d",
+        "world-agency"
+      ],
+      "touches": [
+        "unity/ClarryStage/Assets/Scripts/StageView.cs"
+      ],
+      "verifiedBy": [],
+      "notes": "三件事一起做，因为它们互相咬着。一、三维世界进 Game 视图：世界相机从「关着、只在 shotworld 时手动 Render」改成开着并占满屏幕，立绘卡片与台词流的三块面板 SetActive(false) 收起来（代码留着，去掉那三行就回来），舞台相机退成 disabled 但保留——ClarryCapture 的 shot 命令仍靠它手动 Render。二、人物从九个互不相关的图元改成骨架：root → hips →（legL / legR、torso →（身、armL / armR、neck → 头 / 发 / 眼）），关节是空 GameObject，几何体挂在关节下。有了这棵树，动作就是转关节；零件本身一动不动。三、move 变成真的走路：地图一变整体重建，人是被销毁再拼回来的，所以只能记住上一次的脚位（_lastFoot，Clear 里不清），把新建的人先摆回旧位置再补间到新位置，同时腿前后摆、手臂反向摆。实测 mikoto 从前庭那条订单走到檐下，6 秒后 /api/map 报 court: mikoto、eaves: hisagi，Game 视图里她也确实站在前庭的板上；idle 用连续两张特写验过，sha256 不同（67EC39D3 / 9CE8C501），说明骨架每帧真的在动而不是静态摆件。踩的坑还是那个：PowerShell 把嵌套数组展平，`@(@(a,b),@(c,d))` 绑到函数参数上之后 $p[0] 变成字符串首字符，三个片段全部报「找不到」而文件本身没错——改用两个平行数组就好了。 （2026-11-26 目录被删时一起没了，这些路径已从 touches 里摘掉。文件丢了 2 个：unity/ClarryStage/Assets/Scripts/ClarryCapture.cs、unity/ClarryStage/Assets/Scripts/StageWorld.cs）"
+    },
+    {
+      "id": "assets-src",
+      "title": "素材来源普查：KKS 的动作能用，两家游戏的人物模型用不上",
+      "status": "todo",
+      "after": [
+        "unity-rig"
+      ],
+      "touches": [],
+      "verifiedBy": [],
+      "notes": "三个来源都实地看过，结论各不相同。KKS 是 Unity AssetBundle，本机的 Python 3.14 + UnityPy 1.25.3 读得动：abdata/chara 里是配件（抽查 ao_body_70 只有 21 个对象、1 个 Mesh、4 张贴图、没有骨骼——那是潜水罐不是身体），人物在 Koikatsu 里是运行时把基础身体 + 头 + 发 + 衣服拼起来的，所以「一个现成的人」不存在；真正的好东西在 abdata/action/animator/00.unity3d，536 个 AnimationClip、全部 30 fps、名字就是语义（L_WLoop 走循环、f_suwari 坐、f_eat 吃、ks_f_tachi 站），清单已导出到 assets-src/kks-clips.txt。曲线读不出来是因为 Koikatsu 用 compressed 格式，m_FloatCurves 是 0 条，要自己解 m_CompressedData 的 DenseClip 才拿得到关键帧。Isekai 是 Minecraft 1.16.5 整合包，199 个 jar，人物是代码里的 ModelPlayer 不是模型文件，对人形模型没有直接用处，除非去翻某个 mod 的 GeckoLib .geo.json。Tomodachi 的本体在 NSP 里，模型是 NintendoWare G3d2 + Havok，解 NCA 还要 key generation 22 的 keys，格式冷门前置多，不作为来源。所以路线定了：要的是骨骼与动作，不是外观——从 KKS 解出关节角度曲线，喂给 StageWorld 那副已经建好的程序化骨架；不需要给 Clarry 的 Unity 装 Animation 模块，因为动作是自己插值的。仓库里不放二进制，只放清单、脚本与结论，原始文件按 README 里的路径原地读。 （2026-11-26 目录被删时一起没了，这些路径已从 touches 里摘掉。文件丢了 3 个：assets-src/README.md、scripts/kks-clips.py、scripts/kks-inspect.py）"
+    },
+    {
+      "id": "tomodachi-dump",
+      "title": "Tomodachi Life 攻坚：NSP 到 BFRES 模型的全链路解包",
+      "status": "todo",
+      "after": [
+        "assets-src"
+      ],
+      "touches": [],
+      "verifiedBy": [],
+      "notes": "链路全部走通：NSP(PFS0) → Program NCA → romfs → bfres.zs → zstd 解压 → BFRES。romfs 全景：bntx.zs 56,545 个（贴图）、bfres.zs 2,284 个（模型：网格+骨骼+材质）、pack.zs 2,698、byml.zs 849（参数）、bphcl 360（物理）。两个根因值得记死：一是 PFS0 的文件偏移 = 头大小 + 条目 offset，无任何对齐——按 0x10 对齐多算 6 字节，读到的错位切片什么 key 都解不出，而 header_key 其实一直躺在 prod.keys 里（早前 grep 用了带 ^ 的锚点模式漏掉了它，是第二个错）。二是 LibHac 0.19/0.20-alpha 的 DeriveNcaHeaderKey 完全够用（老公式），NuGet 版本与 Ryujinx fork 一字不差，从 git.ryujinx.app 的 projects feed（dotnet 源已配置）装 0.20.0-alpha.89 即可。XTS 细节：sector 0x200，tweak = sector 号 16 字节大端（Nintendo 自订），GF 乘法与标准一致。工具 nca-dump 支持 list 与 extract（--limit N 限流），DirectoryEntry.Name 是内联 fixed-buffer Array769，0.20 没公开转换，用 Unsafe 按内存读 769 字节截 NUL。样本已入库：assets-src/tomodachi/Abduction00_Cattle.bfres（62 KB，magic FRES，版本 0x0202）。后续（网格导出与骨架映射）在 bfres-mesh-rig 目标里。 （2026-11-26 目录被删时一起没了，这些路径已从 touches 里摘掉。文件丢了 11 个：assets-src/tomodachi/Abduction00_Cattle.bfres、assets-src/tomodachi/Abduction00_Cattle.bfres.zs、assets-src/tomodachi/Abduction00_Cattle.mesh.json、assets-src/tomodachi/Abduction00_Cattle.skeleton.json、assets-src/tomodachi/Abduction00_Cattle.unity.json、assets-src/tomodachi/Abduction00_Fence.bfres.zs）"
+    },
+    {
+      "id": "bfres-mesh-rig",
+      "title": "BFRES 网格提取与骨架映射：2284 个模型进 Unity，BodySkeleton 七十三骨对上 Clarry 槽位",
+      "status": "todo",
+      "after": [
+        "tomodachi-dump"
+      ],
+      "touches": [],
+      "verifiedBy": [],
+      "notes": "两件事一起做完了。一、网格提取：bfres-dump 加 --unity 模式，读 Syroot 库的 VertexBuffer.Attributes（公开属性）+ Buffers（嵌套类型 buffData 的公开字段 Data/Stride），按 AttribFormat 名字字符串解码（50 个枚举一个 switch 覆盖，10_10_10_2 与 10_11_11 位打包特判），layout 按 attribute 名与分量数动态生成不预设 _p0/_n0；索引走 shape.Meshes[0].GetIndices()——它是迭代器方法返回 IEnumerable 状态机，不是 IList 也不是 Array，反射拿回来后按 IEnumerable 枚举。schema 写死为 Unity JsonUtility 可吃的形状（每顶点固定 4 权重 4 索引）。批量：batch-bfres.ps1 解压 2284 个 zs（Tomodachi 的 .zs 是纯 zstd 帧没有外层 8 字节头，tomolib 1.7.0 源码为证，之前跳 8 字节全报 Unknown frame descriptor）+ 导出 2284 个 unity.json + manifest 3019 条（按顶点数降序，榜首 DonationMoneyMany 30257 顶点）。二、骨架映射：BodySkeleton.BodySkeleton 是 73 根骨 0 顶点的纯骨架（Root→Skl_Root(y=0.64)→Spine_1→Spine_2→{Clavicle→Arm_1→Arm_2→Wrist→Item_Wrist 链, Neck→Head→LookIK}，Skl_Root→Waist→{Leg_1→Leg_2→Ankle→Toe, Skirt 链}，Y 是身高、腿在 Z 分、臂沿 X 平伸的 T-pose），BodyBaseDefault 自带 50 骨副本 + 207 顶点身形网格。映射定死：Root→root、Waist→hips（腿挂点）、Spine_2→torso（肩颈挂点）、Neck→neck、Arm_1_L/R→armL/armR（肩枢轴，Arm_2 是肘 Clarry 没有）、Leg_1_L/R→legL/legR；Clavicle 与 Skirt 链不进槽位。ExternalModel.cs 的 SlotPatterns 按此写，root 槽只精确匹配（\"Root\" 若允许子串会吞掉 Skl_Root），多根命中同一槽取层级最深的。Unity 侧 ExternalModel.Build 重建骨骼树、算 bindposes、挂 SkinnedMeshRenderer，StageWorld.ImportExternalDemo 挂 BodyBaseDefault 与 MiiHead00 两个样本。验证被 Unity 编辑器缺席卡住：昨晚 23:33 Unity 正常退出（Editor.log 无崩溃），桥命令堆积在 .bridge/in 没人消费，等人在窗口前重开编辑器后 refresh + 看 Game 视图。 （2026-11-26 目录被删时一起没了，这些路径已从 touches 里摘掉。文件丢了 4575 个：assets-src/BFRES-notes.md、assets-src/Skeleton-map.md、assets-src/tomodachi-rigs/Abduction00_Cattle.bfres、assets-src/tomodachi-rigs/Abduction00_Cattle.unity.json、assets-src/tomodachi-rigs/Abduction00_Fence.bfres、assets-src/tomodachi-rigs/Abduction00_Fence.unity.json；验收脚本丢了：scripts/batch-bfres.ps1）"
+    },
+    {
+      "id": "unity-cast-crowd",
+      "title": "特写只框最挤的那一处：人散开之后，全体入画的特写等于一张小全景",
+      "status": "todo",
+      "after": [
+        "world-agency-live",
+        "unity-world"
+      ],
+      "touches": [],
+      "verifiedBy": [],
+      "notes": "特写相机原来按「这一幕的地板」取景，四个人挤在一个半圆里正合适。位置下沉到人身上之后，同一场里会出现两处各站几个人，按全体人取包围盒拍出来就是缩小版的全景，和 shotworld 拍的是同一张图。改法：按 place 分组、只框人数最多的那一组，并列时优先这一幕的名义地址，其次按 id 排序（取法必须确定，否则同一份世界会因为字典顺序换人进特写）。踩了两个坑，第二个靠诊断才看出来。一是 _here 原先等到建完人才赋值，而并列判定靠它，于是第一次挑的永远按 id 排序那处；把赋值提到建人之前。二是余量：spanX/spanZ 各加 0.9、竖直再垫 0.75，算出 size 1.96，正交视野竖直覆盖近四个世界单位，一块 3.4 宽的地台连同邻居一起塞进来——特写的余量该是「不贴着画面边」，不是「留一圈空地」，收到 0.6 与 0.35、下限 0.9 之后 size 1.42，两个人占满画幅。中间一度以为是分组没生效，加了 Describe 的「取景 best size 中心 跨度」四个数才分清是哪一环：报的是 eaves 1.42 中心 -1.3,0.8 跨度 2.2x2.2，说明分组早就对了，问题全在余量。 （2026-11-26 目录被删时一起没了，这些路径已从 touches 里摘掉。文件丢了 1 个：unity/ClarryStage/Assets/Scripts/StageWorld.cs）"
+    }
+  ],
   "title": "Clarry — Agent 戏剧平台"
 }

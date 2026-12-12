@@ -13,7 +13,10 @@
 
 param(
     [string]$Base = 'http://127.0.0.1:3097',
-    [int]$BootSeconds = 15,
+    # 十五秒在单独跑时够用，排在全套最后一位时不够：前面二十五套刚写完一批文件，
+    # 磁盘与磁盘扫描都在忙，WebView2 第一次在这里建 profile 会被拖住。三十秒是单独跑时
+    # 观察到的最坏情况的两倍，够它缓过来。
+    [int]$BootSeconds = 30,
     [switch]$KeepData
 )
 
@@ -92,7 +95,20 @@ try {
     }
 
     Check '窗口进程起来了' { -not $proc.HasExited }
-    Check '窗口自己有标题' { $proc.Refresh(); $proc.MainWindowTitle -eq 'Clarry' }
+
+    # 服务先应答，窗口后出现。原来这两项紧跟在 health 那次 break 之后检查，等于假定
+    # 「端口通了」和「窗口画好了」是同一时刻；实际上 WebView2 还在初始化，标题还没设，
+    # 检查就已经跑完了。于是它时过时不过，取决于服务起得多快 —— 这类不稳定最容易被误读成
+    # 产品坏了。两项各自等，等不到才算失败。
+    Check '窗口自己有标题' {
+        for ($i = 0; $i -lt 80; $i++) {
+            $proc.Refresh()
+            if ($proc.MainWindowTitle -eq 'Clarry') { return $true }
+            if ($proc.HasExited) { return $false }
+            Start-Sleep -Milliseconds 250
+        }
+        return $false
+    }
     Check '世界由窗口自己托管（端口有人应答）' { $booted }
 
     $health = $null
@@ -102,10 +118,15 @@ try {
     Check '六十四席都在' { $health -and $health.capacity -eq 64 }
 
     # WebView2 的浏览器进程把用户数据目录写在命令行里，那是它属于这个窗口的证据。
+    # 同样要等：引擎进程是窗口创建之后才被拉起来的。
     Check 'WebView2 引擎起来了' {
-        $n = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" -ErrorAction SilentlyContinue |
-            Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($dataDir, [StringComparison]::OrdinalIgnoreCase) -ge 0 }).Count
-        $n -gt 0
+        for ($i = 0; $i -lt 80; $i++) {
+            $n = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" -ErrorAction SilentlyContinue |
+                Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($dataDir, [StringComparison]::OrdinalIgnoreCase) -ge 0 }).Count
+            if ($n -gt 0) { return $true }
+            Start-Sleep -Milliseconds 250
+        }
+        return $false
     }
 
     # 舞台真的画出来了才算「看得见」：直接读窗口，抓一张图。
